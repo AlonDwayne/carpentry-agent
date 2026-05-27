@@ -1,0 +1,60 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: carpentry-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: admin
+      MONGO_INITDB_ROOT_PASSWORD: password123
+      MONGO_INITDB_DATABASE: carpentry_shop
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    networks:
+      - carpentry-network
+
+  mcp-server:
+    build: .
+    container_name: carpentry-mcp-server
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017
+      MONGODB_DATABASE: carpentry_shop
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+    depends_on:
+      - mongodb
+    networks:
+      - carpentry-network
+    volumes:
+      - ./service-account-key.json:/app/service-account-key.json:ro
+
+  streamlit:
+    build: .
+    container_name: carpentry-streamlit
+    restart: always
+    ports:
+      - "8501:8501"
+    environment:
+      MONGODB_URI: mongodb://admin:password123@mongodb:27017
+      MONGODB_DATABASE: carpentry_shop
+      GOOGLE_CLOUD_PROJECT: ${GOOGLE_CLOUD_PROJECT}
+      AGENT_ID: ${AGENT_ID}
+    command: streamlit run app.py --server.port=8501 --server.address=0.0.0.0
+    depends_on:
+      - mongodb
+      - mcp-server
+    networks:
+      - carpentry-network
+
+networks:
+  carpentry-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
